@@ -85,7 +85,7 @@ documented in full in the `LanguageCatalog` doc comment.
 
 - Swift 6.3+, Swift 6 language mode. Foundation only; no third-party
   dependencies.
-- Platform floor: macOS 27.0 / iOS 27.0.
+- Platform floor: macOS 14 / iOS 17.
 
 ## License
 
