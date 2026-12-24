@@ -10,8 +10,9 @@ import Foundation
 /// snippets, no LSP client construction. Those stay in the consuming editors.
 ///
 /// All string collections are compared case-insensitively by ``LanguageCatalog``
-/// and ``LanguageRegistry`` (both lowercase lookups); the values stored here are
-/// already lowercase.
+/// and ``LanguageRegistry`` (both lowercase lookups). ``LanguageCatalog``'s values
+/// are already lowercase; write your own the same way, and extensions without a
+/// leading dot. This type stores what it is given.
 public struct LanguageMetadata: Hashable, Sendable {
     /// The language's stable identity. Unique within a ``LanguageCatalog``.
     public let id: LanguageID

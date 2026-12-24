@@ -5,6 +5,10 @@ import Foundation
 /// needs: by ``LanguageID``, by file extension, by whole file name, and by
 /// shebang interpreter.
 ///
+/// The catalog is fixed: these lookups always answer from
+/// ``LanguageRegistry/standard``. To add, override, or leave out languages, derive a
+/// ``LanguageRegistry`` and query that value instead.
+///
 /// ## Sources
 ///
 /// - **CodeEditorKit** `LanguageDescriptor` catalog (31 languages: 30
@@ -303,7 +307,9 @@ public enum LanguageCatalog {
     ///
     /// Pass the interpreter's base name, not the full shebang line; a caller
     /// parsing `#!/usr/bin/env python3` should pass `"python3"`. Matching is
-    /// case-insensitive.
+    /// case-insensitive, with no version fallback; to resolve a raw line or a
+    /// versioned name such as `python3.12`, use
+    /// ``LanguageRegistry/language(forShebangLine:)``.
     ///
     /// - Parameter interpreter: The interpreter executable's base name.
     public static func language(forInterpreter interpreter: String) -> LanguageMetadata? {

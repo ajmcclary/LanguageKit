@@ -47,29 +47,44 @@ for language in LanguageCatalog.all { … }
 
 ### Registries, custom metadata, and allowlists
 
+`merging` and `restricted(to:)` each return a new registry and leave the original
+unchanged. This example adds a `pypy` alias and a `.pyi` extension to Python, then
+exposes only the languages a tool supports:
+
 ```swift
-// The standard registry is the full catalog.
-let registry = LanguageRegistry.standard
+import LanguageKit
 
-// Resolve a whole shebang line (with a shared version-suffix fallback:
-// `python3.12` → `python`).
-registry.language(forShebangLine: "#!/usr/bin/env python3.12")?.id  // .python
+let standard = LanguageRegistry.standard
 
-// Layer in custom / overriding metadata without forking the catalog.
-let custom = try registry.merging([
+// An override replaces the whole entry, so restate the values you want to keep.
+let custom = try standard.merging([
     LanguageMetadata(id: .python, displayName: "Python",
                      fileExtensions: ["py", "pyw", "pyi"],
                      interpreters: ["python", "python3", "pypy"],
                      lspIdentifier: "python", treeSitterGrammarIdentifier: "python")
 ])
+let supported = custom.restricted(to: [.swift, .python])
 
-// Expose only the languages a tool actually supports.
-let parserLanguages = registry.restricted(to: [.swift, .python, .typescript, .tsx])
+// Shebang lines try the exact interpreter, then the name without its version.
+supported.language(forShebangLine: "#!/usr/bin/env pypy3.10")?.id  // .python
+supported.language(forExtension: ".PYI")?.id                       // .python
+supported.language(forExtension: "rb")?.id                         // nil
 
-// Build a registry from scratch; construction validates it.
+// The registries they came from are unchanged.
+custom.language(forExtension: "rb")?.id                            // .ruby
+standard.language(forInterpreter: "pypy")?.id                      // nil
+```
+
+You can also build a registry from scratch. Construction throws a
+`LanguageRegistryError` if two languages share an id, extension, or file name.
+Write extensions, file names, and interpreters in lowercase, and extensions without
+a leading dot.
+
+```swift
 let mine = try LanguageRegistry(languages: [
     LanguageMetadata(id: LanguageID("nim"), displayName: "Nim", fileExtensions: ["nim"])
 ])
+mine.language(forExtension: ".NIM")?.displayName  // "Nim"
 ```
 
 ## The catalog
