@@ -71,6 +71,44 @@ import Testing
         }
     }
 
+    // MARK: - mixed-case metadata
+
+    @Test func findsMetadataDeclaredInMixedCase() throws {
+        let language = LanguageMetadata(
+            id: LanguageID("a"), displayName: "A",
+            fileExtensions: ["Foo"], filenames: ["Foofile", "FOOFILE"], interpreters: ["FooRun"]
+        )
+        let registry = try LanguageRegistry(languages: [language])
+        #expect(registry.language(forExtension: ".foo")?.id == language.id)
+        #expect(registry.language(forExtension: "Foo")?.id == language.id)
+        #expect(registry.language(forFilename: "Foofile")?.id == language.id)
+        #expect(registry.language(forInterpreter: "foorun")?.id == language.id)
+        #expect(registry.language(forShebangLine: "#!/usr/bin/env FooRun2")?.id == language.id)
+        // The metadata itself keeps its original spelling.
+        #expect(registry.languages == [language])
+    }
+
+    @Test func rejectsExtensionsThatDifferOnlyByCase() {
+        let a = LanguageMetadata(id: LanguageID("a"), displayName: "A", fileExtensions: ["Foo"])
+        let b = LanguageMetadata(id: LanguageID("b"), displayName: "B", fileExtensions: ["foo"])
+        #expect(throws: LanguageRegistryError.duplicateFileExtension(fileExtension: "foo", existing: a.id, conflicting: b.id)) {
+            _ = try LanguageRegistry(languages: [a, b])
+        }
+        #expect(throws: LanguageRegistryError.duplicateFileExtensionWithinLanguage(fileExtension: "foo", language: a.id)) {
+            _ = try LanguageRegistry(languages: [
+                LanguageMetadata(id: a.id, displayName: "A", fileExtensions: ["Foo", "foo"]),
+            ])
+        }
+    }
+
+    @Test func rejectsFilenamesThatDifferOnlyByCase() {
+        let a = LanguageMetadata(id: LanguageID("a"), displayName: "A", filenames: ["Foofile"])
+        let b = LanguageMetadata(id: LanguageID("b"), displayName: "B", filenames: ["foofile"])
+        #expect(throws: LanguageRegistryError.duplicateFilename(filename: "foofile", existing: a.id, conflicting: b.id)) {
+            _ = try LanguageRegistry(languages: [a, b])
+        }
+    }
+
     // MARK: - merging (custom metadata)
 
     @Test func mergingReplacesExistingIDAndAppendsNewID() throws {
