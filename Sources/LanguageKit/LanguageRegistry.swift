@@ -3,15 +3,28 @@ import Foundation
 /// A validation failure raised while constructing a ``LanguageRegistry``.
 ///
 /// Each case carries the conflicting value and the language id(s) involved so a
-/// consumer can produce an actionable diagnostic.
+/// consumer can produce an actionable diagnostic. In the two-language cases,
+/// `existing` is the entry earlier in the validated list and `conflicting` is the
+/// later one; for ``LanguageRegistry/merging(_:)`` that is the merged order, so
+/// `conflicting` is not necessarily the override.
 public enum LanguageRegistryError: Error, Equatable, Sendable {
     /// Two entries share the same ``LanguageID``.
+    ///
+    /// Only ``LanguageRegistry/init(languages:)`` reports this;
+    /// ``LanguageRegistry/merging(_:)`` treats a repeated id as a replacement.
     case duplicateLanguageID(LanguageID)
 
     /// A single file extension is claimed by two different languages.
+    ///
+    /// To hand the extension to `conflicting`, drop it from `existing` with an
+    /// override, or leave `existing` out with ``LanguageRegistry/restricted(to:)``
+    /// before merging.
     case duplicateFileExtension(fileExtension: String, existing: LanguageID, conflicting: LanguageID)
 
     /// A single whole-filename is claimed by two different languages.
+    ///
+    /// ``LanguageMetadata/filenames`` is unordered, so when two languages share
+    /// several filenames, which one is reported is unspecified.
     case duplicateFilename(filename: String, existing: LanguageID, conflicting: LanguageID)
 
     /// One language's ``LanguageMetadata/fileExtensions`` array lists the same
@@ -32,7 +45,18 @@ public enum LanguageRegistryError: Error, Equatable, Sendable {
 ///   (this is how a consumer exposes only the languages it actually parses).
 ///
 /// All lookups lowercase their query; ``language(forExtension:)`` also tolerates
-/// a leading dot. The registry is fully `Sendable` and thread-safe (immutable).
+/// a leading dot. Only the *query* is normalized: supply metadata in the lowercase,
+/// dotless form ``LanguageMetadata`` documents, because construction neither
+/// rewrites nor rejects other spellings. The registry is fully `Sendable` and
+/// thread-safe (immutable).
+///
+/// Extension, filename, and shebang lookups are independent, and the registry does
+/// not rank them against each other. A caller holding several signals for one file
+/// chooses the order in which to try them.
+///
+/// Deriving a registry never affects ``standard`` or the static
+/// ``LanguageCatalog`` lookups, so pass the derived value to the code that should
+/// use it.
 public struct LanguageRegistry: Sendable {
     /// Every language in this registry, in the order supplied at construction.
     public let languages: [LanguageMetadata]
@@ -62,7 +86,11 @@ public struct LanguageRegistry: Sendable {
     /// languages: an override may deliberately reassign one, and later entries
     /// win in the interpreter index.
     ///
-    /// - Parameter languages: The metadata to register.
+    /// An empty list is valid and produces a registry whose lookups all return
+    /// `nil`.
+    ///
+    /// - Parameter languages: The metadata to register, with extensions,
+    ///   filenames, and interpreters already lowercase and extensions dotless.
     /// - Throws: ``LanguageRegistryError`` on the first inconsistency.
     public init(languages: [LanguageMetadata]) throws {
         var byID: [LanguageID: LanguageMetadata] = [:]
@@ -152,7 +180,8 @@ public struct LanguageRegistry: Sendable {
     /// `"package.json"`, `"Makefile"`), or `nil`.
     ///
     /// Matching is case-insensitive against the exact file name; it does not
-    /// fall back to extension detection.
+    /// fall back to extension detection. Unlike ``language(forExtension:)``, a
+    /// leading dot is significant: `".gitignore"` is a whole file name.
     ///
     /// - Parameter filename: The file's name (not a full path).
     public func language(forFilename filename: String) -> LanguageMetadata? {
@@ -177,7 +206,12 @@ public struct LanguageRegistry: Sendable {
     /// Parses the interpreter with ``Shebang/interpreter(fromLine:)`` and looks
     /// it up. If the exact interpreter has no match, it retries once against the
     /// version-stripped base name (`python3.12` → `python`, `php8` → `php`), so
-    /// versioned interpreters still resolve.
+    /// versioned interpreters still resolve. An exact match always wins over the
+    /// fallback.
+    ///
+    /// The fallback removes the whole version, so `python3.12` retries `python`
+    /// and not `python3`. When registering a custom interpreter, include its
+    /// unversioned name if versioned spellings should resolve.
     ///
     /// - Parameter line: A shebang line (a file's first line).
     public func language(forShebangLine line: String) -> LanguageMetadata? {
@@ -201,8 +235,18 @@ public struct LanguageRegistry: Sendable {
     /// wins. This is how a consumer supplies richer metadata (e.g. additional
     /// interpreter aliases) without forking ``LanguageCatalog``.
     ///
+    /// Replacement covers the whole entry; fields are not combined. Restate every
+    /// extension, filename, interpreter, and identifier the language should keep,
+    /// since anything omitted takes its ``LanguageMetadata`` initializer default.
+    ///
     /// The result is re-validated, so an override that would make two languages
-    /// share an extension or filename throws.
+    /// share an extension or filename throws. This registry is unchanged either
+    /// way.
+    ///
+    /// Interpreters may be shared, and the language later in the *merged* order
+    /// wins. Because a replacement keeps its original position, it does not
+    /// automatically win an interpreter that a later language also lists. To
+    /// reassign one unambiguously, also override the previous owner without it.
     ///
     /// - Parameter overrides: Replacement or additional metadata.
     /// - Returns: A new validated registry.
@@ -225,8 +269,12 @@ public struct LanguageRegistry: Sendable {
     /// languages cannot introduce a duplicate id, extension, or filename). This
     /// is how a consumer exposes only the languages it actually supports.
     ///
+    /// Every lookup is rebuilt from the kept languages: a removed language's
+    /// extensions and filenames become unclaimed, and an interpreter it shared
+    /// resolves to a remaining language that lists it. This registry is unchanged.
+    ///
     /// - Parameter ids: The languages to keep. Ids not present in this registry
-    ///   are ignored.
+    ///   are ignored; if none match, the result is empty.
     /// - Returns: A new registry restricted to `ids`, preserving order.
     public func restricted(to ids: Set<LanguageID>) -> LanguageRegistry {
         let subset = languages.filter { ids.contains($0.id) }
