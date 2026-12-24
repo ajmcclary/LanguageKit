@@ -45,10 +45,9 @@ public enum LanguageRegistryError: Error, Equatable, Sendable {
 ///   (this is how a consumer exposes only the languages it actually parses).
 ///
 /// All lookups lowercase their query; ``language(forExtension:)`` also tolerates
-/// a leading dot. Only the *query* is normalized: supply metadata in the lowercase,
-/// dotless form ``LanguageMetadata`` documents, because construction neither
-/// rewrites nor rejects other spellings. The registry is fully `Sendable` and
-/// thread-safe (immutable).
+/// a leading dot. Supply metadata in the lowercase, dotless form
+/// ``LanguageMetadata`` documents. The registry is fully `Sendable` and thread-safe
+/// (immutable).
 ///
 /// Extension, filename, and shebang lookups are independent, and the registry does
 /// not rank them against each other. A caller holding several signals for one file

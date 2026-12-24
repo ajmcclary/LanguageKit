@@ -78,7 +78,7 @@ standard.language(forInterpreter: "pypy")?.id                      // nil
 You can also build a registry from scratch. Construction throws a
 `LanguageRegistryError` if two languages share an id, extension, or file name.
 Write extensions, file names, and interpreters in lowercase, and extensions without
-a leading dot; lookups normalize the query, not the metadata.
+a leading dot.
 
 ```swift
 let mine = try LanguageRegistry(languages: [
