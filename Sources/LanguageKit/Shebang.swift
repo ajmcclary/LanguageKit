@@ -47,12 +47,18 @@ public enum Shebang {
             for token in tokens.dropFirst() {
                 if token.hasPrefix("-") { continue }        // env option flag, e.g. -S
                 if token.contains("=") { continue }         // env NAME=value assignment
-                return baseName(of: token).lowercased()
+                return interpreterName(of: token)
             }
             return nil
         }
 
-        return baseName(of: first).lowercased()
+        return interpreterName(of: first)
+    }
+
+    /// The lowercased base name of `token`, or `nil` if it has none (`/`, `/bin/`).
+    private static func interpreterName(of token: String) -> String? {
+        let name = baseName(of: token).lowercased()
+        return name.isEmpty ? nil : name
     }
 
     /// The base name (final `/`-separated component) of a path-like token.

@@ -11,6 +11,12 @@ import Testing
         #expect(Shebang.interpreter(fromLine: "  #!/bin/sh") == nil) // must be at column 0
     }
 
+    @Test func returnsNilWhenPathHasNoBaseName() {
+        #expect(Shebang.interpreter(fromLine: "#!/") == nil)
+        #expect(Shebang.interpreter(fromLine: "#!/usr/bin/") == nil)
+        #expect(Shebang.interpreter(fromLine: "#!/usr/bin/env /") == nil)
+    }
+
     @Test func stripsPathAndTakesBasename() {
         #expect(Shebang.interpreter(fromLine: "#!/bin/bash") == "bash")
         #expect(Shebang.interpreter(fromLine: "#!/usr/bin/python") == "python")
