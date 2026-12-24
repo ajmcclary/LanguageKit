@@ -58,6 +58,9 @@ public struct LanguageRegistry: Sendable {
     /// - no whole-filename is claimed by two languages
     ///   (``LanguageRegistryError/duplicateFilename(filename:existing:conflicting:)``).
     ///
+    /// Extensions and filenames are compared case-insensitively, and errors report
+    /// them lowercased. ``languages`` keeps the spelling supplied.
+    ///
     /// Interpreters are intentionally **not** required to be unique across
     /// languages: an override may deliberately reassign one, and later entries
     /// win in the interpreter index.
@@ -77,7 +80,7 @@ public struct LanguageRegistry: Sendable {
             byID[language.id] = language
 
             var seenLocal: Set<String> = []
-            for ext in language.fileExtensions {
+            for ext in language.fileExtensions.map({ $0.lowercased() }) {
                 guard seenLocal.insert(ext).inserted else {
                     throw LanguageRegistryError.duplicateFileExtensionWithinLanguage(
                         fileExtension: ext, language: language.id
@@ -91,7 +94,9 @@ public struct LanguageRegistry: Sendable {
                 byExtension[ext] = language
             }
 
-            for name in language.filenames {
+            // A set, so spellings of one language's filename that differ only by
+            // case collapse instead of conflicting with themselves.
+            for name in Set(language.filenames.map({ $0.lowercased() })) {
                 if let existing = byFilename[name] {
                     throw LanguageRegistryError.duplicateFilename(
                         filename: name, existing: existing.id, conflicting: language.id
@@ -101,7 +106,7 @@ public struct LanguageRegistry: Sendable {
             }
 
             for interpreter in language.interpreters {
-                byInterpreter[interpreter] = language
+                byInterpreter[interpreter.lowercased()] = language
             }
         }
 
